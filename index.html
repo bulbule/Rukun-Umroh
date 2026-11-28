@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peta 3D Rukun Umrah</title>
+<style>
+/* layout: maket penuh di kiri, panel materi kanan; abu terang seperti render maket, panel navy */
+:root{--sky:#c9cbce;--panel:#0f1e45;--fg:#f7f2e7;--mute:#aeb8d0;--gold:#d9b25f;--red:#d83a44;color-scheme:light}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--sky);color:var(--fg);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+#app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);height:100%}
+#stage{position:relative;overflow:hidden;min-height:0;touch-action:none;cursor:grab;background:linear-gradient(#bfc2c6,#dcdddf)}
+canvas{display:block;width:100%;height:100%}
+#head{position:absolute;left:16px;top:14px;background:var(--panel);padding:8px 16px;border-radius:10px;pointer-events:none}
+#head small{display:block;color:var(--gold);font-weight:700;letter-spacing:.12em}#head b{font:700 22px Georgia,serif}
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:8px;border:1px solid var(--gold);background:transparent;color:var(--fg);padding:8px 12px}
+button:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}button:disabled{opacity:.35;cursor:default}
+.main,button[aria-current="step"],button[aria-pressed="true"]{background:var(--gold);color:#0f1e45}
+#tools{position:absolute;right:12px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}#tools button:not([aria-pressed="true"]){background:var(--panel)}
+.tag{position:absolute;transform:translate(-50%,-100%);background:var(--panel);padding:2px 10px;font-size:13px;border-radius:20px;white-space:nowrap}
+#panel{background:var(--panel);display:flex;flex-direction:column;gap:10px;min-height:0;padding:16px max(18px,env(safe-area-inset-right,0px)) 14px 18px}
+#tabs,#subs{display:flex;gap:5px}#tabs button,#subs button{flex:1;min-width:0;padding:6px 0;font-size:13px;border-color:#ffffff38}
+#body{flex:1;overflow:auto;min-height:0}
+h2{font:700 26px/1.2 Georgia,serif;margin:4px 0 10px;text-wrap:balance}p,li{font-size:17px;margin:0 0 9px}ul{margin:0 0 9px;padding-left:20px}
+.ar{font:30px/1.9 "Traditional Arabic","Amiri",serif;direction:rtl;text-align:center;color:var(--gold);margin:8px 0 0}
+.tr{text-align:center;font-style:italic;font-size:15px;margin:0}.src{text-align:center;color:var(--mute);font-size:12px;margin-bottom:10px}
+#nav{display:flex;gap:10px}#nav button{flex:1}
+@media(max-width:800px){#app{grid-template-columns:minmax(0,1fr);grid-template-rows:46% 54%}h2{font-size:20px}p,li{font-size:15px}#head b{font-size:16px}#tools button,.tag{font-size:11px;padding:3px 7px}#tools{gap:4px;right:6px;bottom:6px}}
+</style>
+<div id="app">
+<div id="stage"><canvas id="c" aria-label="Maket 3D Masjidil Haram"></canvas><div id="tags"></div>
+<div id="head"><small>MALIKA TRAVEL</small><b>Manasik Rukun Umrah</b></div>
+<div id="tools"><button id="follow" aria-pressed="false">Ikuti jamaah</button><button id="top">Tampak atas</button><button id="home">Reset kamera</button><button id="full">Layar penuh</button></div></div>
+<aside id="panel"><div id="tabs"></div><div id="subs"></div><div id="body" aria-live="polite"></div><div id="nav"><button id="prev">← Kembali</button><button id="next" class="main">Lanjut →</button></div></aside>
+</div>
+<script>
+const $=i=>document.getElementById(i),cv=$('c'),gl=cv.getContext('webgl',{antialias:true}),PI=Math.PI,TAU=PI*2;
+/* ================= TEKS MATERI (edit di sini) ================= */
+const AR=(a,t,s)=>`<div class="ar" lang="ar">${a}</div><p class="tr">${t}</p><div class="src">${s}</div>`,FM="Fathul Mu'in, Bab Haji & Umrah";
+const S=[];const add=(rk,t,h,o={})=>S.push({rk,t,h,...o});
+add(-1,'5 Rukun Umrah',"<ul><li><b>Ihram</b> (niat)</li><li><b>Thawaf</b></li><li><b>Sa'i</b></li><li><b>Tahallul</b></li><li><b>Tertib</b></li></ul>"+AR('وغير وقوف من الأركان الستة أركان العمرة','Rukun haji yang enam, selain wukuf, adalah rukun umrah.',FM)+"<p>Tekan <b>Lanjut</b>, atau klik label di maket.</p>",{v:'home'});
+add(0,'Niat Ihram',"<p>Diucapkan di miqat, sebelum masuk Makkah (miqat tidak ada di maket ini).</p>"+AR('نَوَيْتُ الْعُمْرَةَ وَأَحْرَمْتُ بِهَا لِلّٰهِ تَعَالَى',"Aku niat umrah dan berihram dengannya karena Allah Ta'ala.",'Lafazh niat')+AR('لَبَّيْكَ اللّٰهُمَّ عُمْرَةً','Aku penuhi panggilan-Mu ya Allah untuk berumrah.','Setelah itu perbanyak talbiyah'),{v:'home'});
+add(1,'Thawaf: Persiapan',"<ul><li>Suci dari hadas dan najis</li><li>Menutup aurat</li><li>Niat</li><li>Mulai dari Hajar Aswad</li><li>Ka'bah di sebelah <b>kiri</b></li><li>7 putaran dengan yakin</li></ul><p>Pria: idhthiba' (bahu kanan terbuka).</p>"+AR('وشروط الطواف ستة','Syarat thawaf ada enam.',FM),{v:'kaabah'});
+const dz=AR('سُبْحَانَ اللّٰهِ وَالْحَمْدُ لِلّٰهِ وَلَا إِلٰهَ إِلَّا اللّٰهُ وَاللّٰهُ أَكْبَرُ','Mahasuci Allah, segala puji bagi Allah, tiada Tuhan selain Allah, Allah Mahabesar.','Dzikir sepanjang putaran')+AR('رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ','Antara Rukun Yamani dan Hajar Aswad.','QS. Al-Baqarah: 201');
+for(let n=1;n<=7;n++)add(1,`Thawaf putaran ${n} dari 7`,(n===1?"<p>Hadap/isyarat ke Hajar Aswad: <b>Bismillahi Allahu Akbar</b>.</p>":'')+(n<4?"<p>Putaran 1–3: pria disunnahkan <b>ramal</b> (jalan cepat, langkah pendek).</p>":"<p>Putaran 4–7: jalan biasa.</p>")+dz,{v:'kaabah',th:n});
+add(1,'Selesai Thawaf',"<ul><li>Shalat sunnah 2 rakaat di belakang <b>Maqam Ibrahim</b> (atau tempat lain di masjid)</li><li>Rakaat 1: Al-Kafirun, rakaat 2: Al-Ikhlas</li><li>Berdoa, lalu minum air <b>zamzam</b></li></ul>"+AR('وأن يصلي بعده ركعتين خلف المقام ففي الحجر','Disunnahkan shalat dua rakaat setelahnya di belakang Maqam, lalu di Hijr.',FM),{v:'maqam'});
+add(2,"Masuk Mas'a",AR('إِنَّ الصَّفَا وَالْمَرْوَةَ مِنْ شَعَائِرِ اللّٰهِ','Sesungguhnya Shafa dan Marwah termasuk syiar Allah.','QS. Al-Baqarah: 158')+"<ul><li>Dikerjakan setelah thawaf</li><li>Mulai di Shafa, akhir di Marwah</li><li>7 kali perjalanan</li><li>Di dalam mas'a</li></ul>"+AR('ويجب أن يبدأ فيه في المرة الأولى بالصفا ويختم بالمروة','Wajib memulai dari Shafa dan mengakhiri di Marwah.',FM),{v:'sai'});
+for(let n=1;n<=7;n++)add(2,`Sa'i ${n} dari 7`,`<p><b>${n%2?'Shafa → Marwah':'Marwah → Shafa'}</b></p><p>Berdzikir dan berdoa sambil berjalan.</p><p>Di antara dua lampu hijau, <b>pria</b> disunnahkan berlari kecil. <b>Wanita</b> berjalan biasa.</p>`+(n===7?"<p>Perjalanan terakhir, selesai di <b>Marwah</b>.</p>":"<p>Satu arah dihitung satu kali.</p>"),{v:'sai',sa:n});
+add(3,'Tahallul',"<p>Di Marwah, cukur atau potong rambut. Pria lebih utama mencukur habis, wanita memotong ujung rambut.</p>"+AR('وأقل ما يجزئ ثلاث شعرات','Paling sedikit tiga helai rambut.',FM)+"<p>Selesai tahallul, larangan ihram sudah halal kembali.</p>",{v:'tahallul'});
+add(4,'Tertib',"<p>Kerjakan berurutan:</p><p><b>Ihram → Thawaf → Sa'i → Tahallul</b></p><p>Satu rukun ditinggalkan, umrah <b>tidak sah</b>.</p><p>Semoga umrahnya mabrur. Aamiin.</p>",{v:'all'});
+const INFO={ha:['Hajar Aswad','Awal dan akhir setiap putaran. Cukup isyarat dari jauh kalau padat.'],mz:['Multazam','Antara Hajar Aswad dan pintu Ka\'bah. Tempat berdoa.'],mq:['Maqam Ibrahim','Shalat sunnah thawaf dikerjakan di belakangnya.'],hj:['Hijr Ismail','Bagian dari Ka\'bah. Thawaf harus di LUAR Hijr.'],ry:['Rukun Yamani','Dari sini sampai Hajar Aswad baca doa sapu jagat.']};
+/* ================= PEMBUAT GEOMETRI ================= */
+let G=[];const H=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);
+function tri(a,b,c,col,n){if(!n){const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]}const k=H(col);for(const p of[a,b,c])G.push(p[0],p[1],p[2],n[0],n[1],n[2],k[0],k[1],k[2])}
+const quad=(a,b,c,d,col,n)=>{tri(a,b,c,col,n);tri(a,c,d,col,n)};
+function box(x,y,z,w,h,d,col,r=0){const c=Math.cos(r),s=Math.sin(r),P=(i,j,k)=>{const px=i*w/2,pz=k*d/2;return[x+px*c+pz*s,y+j*h,z-px*s+pz*c]},N=(i,j,k)=>[i*c+k*s,j,-i*s+k*c];
+ quad(P(-1,1,-1),P(1,1,-1),P(1,1,1),P(-1,1,1),col,[0,1,0]);
+ quad(P(-1,0,1),P(1,0,1),P(1,1,1),P(-1,1,1),col,N(0,0,1));quad(P(-1,0,-1),P(1,0,-1),P(1,1,-1),P(-1,1,-1),col,N(0,0,-1));
+ quad(P(1,0,-1),P(1,0,1),P(1,1,1),P(1,1,-1),col,N(1,0,0));quad(P(-1,0,-1),P(-1,0,1),P(-1,1,1),P(-1,1,-1),col,N(-1,0,0))}
+function cyl(x,y,z,r,h,col,seg=12,rt=r,rot=0){for(let i=0;i<seg;i++){const a=i/seg*TAU+rot,b=(i+1)/seg*TAU+rot,m=(a+b)/2,P=(t,R,Y)=>[x+Math.sin(t)*R,Y,z+Math.cos(t)*R];quad(P(a,r,y),P(b,r,y),P(b,rt,y+h),P(a,rt,y+h),col,[Math.sin(m),(r-rt)/h,Math.cos(m)]);tri([x,y+h,z],P(a,rt,y+h),P(b,rt,y+h),col,[0,1,0])}}
+function dome(x,y,z,r,h,col,seg=12){const R=4,P=(i,j)=>{const a=i/seg*TAU,b=j/R*PI/2;return[x+Math.sin(a)*Math.cos(b)*r,y+Math.sin(b)*h,z+Math.cos(a)*Math.cos(b)*r]};for(let j=0;j<R;j++)for(let i=0;i<seg;i++){const a=(i+.5)/seg*TAU,b=(j+.5)/R*PI/2;quad(P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1),col,[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)])}}
+/* deretan lengkungan menempel di dinding dari A ke B; nrm = arah luar */
+function arches(A,B,nrm,y,w,h,gap,col,frame){const dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz),ux=dx/L,uz=dz/L,n=Math.floor(L/(w+gap)),st=L/n,N=[nrm[0],0,nrm[1]];
+ for(let i=0;i<n;i++){const m=(i+.5)*st,one=(ww,hh,o,c)=>{const P=(s,Y)=>[A[0]+ux*(m+s)+nrm[0]*o,Y,A[1]+uz*(m+s)+nrm[1]*o],r=ww/2,y1=y+hh-r;quad(P(-r,y),P(r,y),P(r,y1),P(-r,y1),c,N);for(let k=0;k<6;k++){const a=k/6*PI,b=(k+1)/6*PI;tri(P(0,y1),P(Math.cos(a)*r,y1+Math.sin(a)*r),P(Math.cos(b)*r,y1+Math.sin(b)*r),c,N)}};if(frame)one(w+.34,h+.2,.04,frame);one(w,h,.08,col)}}
+const CREAM='#e8dcbc',CREAM2='#d9cca8',STONE='#8f9bad',WHITE='#e9e9e6',ROOF='#c6c4bc',DARK='#3b3a38',GREEN='#2f8f6b',RED='#b9604a',GOLD='#c9a24a',BLUE='#4f7894';
+function minaret(x,z,k=1){box(x,0,z,4*k,12*k,4*k,STONE);arches([x-2*k,z+2*k],[x+2*k,z+2*k],[0,1],7*k,1.1*k,3*k,.7*k,DARK,CREAM);box(x,12*k,z,4.5*k,.7*k,4.5*k,CREAM);
+ cyl(x,12*k,z,1.35*k,9*k,CREAM,8);cyl(x,21*k,z,2.1*k,.5*k,GREEN,8);cyl(x,21.5*k,z,2*k,.9*k,CREAM,8,2*k);cyl(x,22.4*k,z,2.2*k,.35*k,GREEN,8);
+ cyl(x,22.7*k,z,1.05*k,7*k,CREAM,8);cyl(x,29.7*k,z,1.8*k,.5*k,GREEN,8);cyl(x,30.2*k,z,1.7*k,.8*k,CREAM,8);cyl(x,31*k,z,1.9*k,.3*k,GREEN,8);
+ cyl(x,31.3*k,z,.7*k,3*k,CREAM,8);dome(x,34.3*k,z,1.1*k,1.8*k,GREEN,8);cyl(x,36*k,z,.12*k,3*k,GOLD,5);dome(x,38.6*k,z,.35*k,.5*k,GOLD,6)}
+function redDome(x,y,z,r){cyl(x,y,z,r*1.15,r*.7,CREAM,8,r*1.15,PI/8);for(let i=0;i<8;i++){const a=i*PI/4,R=r*1.15*Math.cos(PI/8),nx=Math.sin(a),nz=Math.cos(a),cx=x+nx*R,cz=z+nz*R;arches([cx-nz*r*.4,cz+nx*r*.4],[cx+nz*r*.4,cz-nx*r*.4],[nx,nz],y+r*.08,r*.18,r*.5,r*.07,DARK)}cyl(x,y+r*.7,z,r*1.25,r*.12,CREAM2,8,r*1.25,PI/8);dome(x,y+r*.82,z,r,r*.65,RED,16);cyl(x,y+r*1.45,z,.12,r*.5,GOLD,5)}
+/* ================= MASJID ================= */
+const OCT=[[-1,.42],[-.45,1],[.5,1],[1,.45],[1,-.45],[.48,-1],[-.5,-1],[-1,-.42]];
+const oct=(rx,rz)=>OCT.map(([a,b])=>[a*rx,b*rz]);
+function ring(inn,out,y0,y1,top,side){for(let i=0;i<8;i++){const j=(i+1)%8,a=inn[i],b=inn[j],c=out[j],d=out[i],V=(p,y)=>[p[0],y,p[1]];quad(V(a,y1),V(b,y1),V(c,y1),V(d,y1),top,[0,1,0]);
+ for(const[p,q,sg]of[[a,b,-1],[d,c,1]]){let nx=q[1]-p[1],nz=p[0]-q[0];const L=Math.hypot(nx,nz);nx/=L;nz/=L;if((nx*(p[0]+q[0])+nz*(p[1]+q[1]))*sg<0){nx=-nx;nz=-nz}quad(V(p,y0),V(q,y0),V(q,y1),V(p,y1),side,[nx,0,nz])}}}
+function edgeArches(poly,sg,y,w,h,gap,col,fr){for(let i=0;i<8;i++){const p=poly[i],q=poly[(i+1)%8];let nx=q[1]-p[1],nz=p[0]-q[0];const L=Math.hypot(nx,nz);nx/=L;nz/=L;if((nx*(p[0]+q[0])+nz*(p[1]+q[1]))*sg<0){nx=-nx;nz=-nz}arches(p,q,[nx,nz],y,w,h,gap,col,fr)}}
+function buildMosque(){
+ box(15,-2,-5,230,1.9,160,'#d3d3d0');
+ /* pelataran thawaf */
+ const I=oct(19,17),M=oct(24,21.5),O=oct(31,27);
+ cyl(0,-.1,0,19.6,.14,'#eceeef',48);
+ for(let r=5.6;r<17;r+=1.35)for(let i=0;i<72;i++){const a=i/72*TAU,b=(i+1)/72*TAU,P=(t,R)=>[Math.sin(t)*R,.055,Math.cos(t)*R];quad(P(a,r),P(b,r),P(b,r+.09),P(a,r+.09),'#c3c8cd',[0,1,0])}
+ /* galeri bertingkat */
+ ring(I,M,3,3.5,WHITE,WHITE);ring(I,M,6.3,6.9,ROOF,CREAM2);
+ for(const[y,h]of[[0,3],[3.5,2.8]]){edgeArches(oct(21.6,19.3),-1,y,1.7,h*.88,.35,DARK,CREAM2);ring(oct(21.8,19.5),M,y,y+h,CREAM2,CREAM2)}
+ for(let i=0;i<8;i++){const p=I[i],q=I[(i+1)%8],n=Math.floor(Math.hypot(q[0]-p[0],q[1]-p[1])/2.2);for(let k=0;k<n;k++){const t=k/n,x=p[0]+(q[0]-p[0])*t,z=p[1]+(q[1]-p[1])*t;cyl(x,0,z,.28,6.3,WHITE,6)}}
+ /* serambi Utsmani: kubah kecil keliling sisi belakang & samping */
+ const IN=oct(17.6,15.6);for(let i=0;i<8;i++){if(i===1)continue;const p=IN[i],q=IN[(i+1)%8],n=Math.floor(Math.hypot(q[0]-p[0],q[1]-p[1])/1.9);for(let k=0;k<n;k++){const t=(k+.5)/n,x=p[0]+(q[0]-p[0])*t,z=p[1]+(q[1]-p[1])*t,r=-Math.atan2(q[1]-p[1],q[0]-p[0]);cyl(x-(q[0]-p[0])/n/2,0,z-(q[1]-p[1])/n/2,.16,1.8,'#a9835f',6);box(x,1.8,z,1.9,.55,1.1,'#b5825c',r);dome(x,2.35,z,.72,.75,'#ece3cf',8)}}
+ /* atap luar & dinding */
+ ring(M,O,0,8,ROOF,CREAM);edgeArches(O,1,.4,1.5,3.2,.8,DARK,STONE);edgeArches(O,1,4.6,1,2.3,.7,DARK,CREAM2);
+ ring(oct(24.2,21.7),oct(25,22.4),8,8.6,CREAM,STONE);ring(oct(30.3,26.4),O,8,9,CREAM,CREAM2);
+ for(let i=0;i<8;i++){const p=oct(27.5,24)[i],q=oct(27.5,24)[(i+1)%8];for(let k=0;k<5;k++){const x=p[0]+(q[0]-p[0])*k/5,z=p[1]+(q[1]-p[1])*k/5;cyl(x,8,z,.1,2.4,'#77746c',5);box(x,10.3,z,.45,.25,.45,WHITE)}}
+ /* teras barat dengan 3 kubah */
+ box(-34,0,-22,26,8.4,18,CREAM);box(-34,8.4,-22,25,.15,17,ROOF);arches([-47,-13],[-21,-13],[0,1],.5,1.5,3.4,.9,DARK,STONE);
+ for(const x of[-39,-33,-27])redDome(x,8.5,-23,2.1);
+ /* menara */
+ for(const[x,z]of[[-46,-33],[-35,-34],[-4,-30],[8,-30],[-43,2],[-42,13],[31,9],[33,18]]){minaret(x,z,.8)}
+ /* ===== sayap perluasan (kanan belakang) ===== */
+ const block=(x,z,r,w,d)=>{const c=Math.cos(r),s=Math.sin(r),W=(a,b)=>[x+a*c+b*s,z-a*s+b*c];box(x,0,z,w,11,d,CREAM,r);box(x,11,z,w-1,.15,d-1,'#d4ccb4',r);
+  for(const[a,b,e,f,n]of[[-w/2,d/2,w/2,d/2,[s,c]],[w/2,-d/2,-w/2,-d/2,[-s,-c]],[w/2,d/2,w/2,-d/2,[c,-s]],[-w/2,-d/2,-w/2,d/2,[-c,s]]]){arches(W(a,b),W(e,f),n,.4,1.7,5.2,.8,DARK,STONE);arches(W(a,b),W(e,f),n,7,.8,2.2,.6,GREEN,CREAM2)}
+  for(const b of[-d/2,d/2]){const p=W(0,b);box(p[0],11,p[1],w,1,.6,CREAM,r)}
+  for(const a of[-w*.28,w*.28])for(const b of[-d*.25,d*.25]){const p=W(a,b);box(p[0],11.1,p[1],5.2,1,3.8,CREAM2,r);box(p[0],12.1,p[1],4.6,.15,3.2,BLUE,r)}
+  const m=W(0,0);cyl(m[0],11,m[1],1.8,1.2,CREAM,8);dome(m[0],12.2,m[1],1.5,.9,'#7a4a3a',10)};
+ block(40,-52,.72,26,18);block(55,-35,.5,24,18);block(61,-14,.1,26,17);
+ box(40,0,-17,14,7,18,CREAM,.4);arches([36,-7],[50,-10],[.2,1],.4,1.6,4.4,.8,DARK,STONE);
+ redDome(53,11,-34,3.4);
+ const wing=(x0,z0,x1,z1)=>{const dx=x1-x0,dz=z1-z0,L=Math.hypot(dx,dz),r=-Math.atan2(dz,dx),nx=-dz/L,nz=dx/L;box((x0+x1)/2,0,(z0+z1)/2,L,6,6,CREAM,r);cylRoof(x0,z0,x1,z1);
+  for(const s of[-1,1])arches([x0+nx*3*s,z0+nz*3*s],[x1+nx*3*s,z1+nz*3*s],[nx*s,nz*s],.4,1.2,3.8,.9,DARK,'#7f93b3');box(x1+dx/L*6,0,z1+dz/L*6,13,8.5,9,CREAM,r);box(x1+dx/L*6,8.5,z1+dz/L*6,12,.4,8,'#e6dcc0',r);
+  for(const s of[-1,1])arches([x1+nx*4.5*s,z1+nz*4.5*s],[x1+dx/L*12+nx*4.5*s,z1+dz/L*12+nz*4.5*s],[nx*s,nz*s],.4,1.4,5.5,.9,'#31466b',CREAM2)};
+ function cylRoof(x0,z0,x1,z1){const dx=x1-x0,dz=z1-z0,L=Math.hypot(dx,dz),nx=-dz/L,nz=dx/L;for(let k=0;k<6;k++){const a=k/6*PI,b=(k+1)/6*PI,P=(x,z,t)=>[x+nx*Math.cos(t)*2.2,6+Math.sin(t)*1.5,z+nz*Math.cos(t)*2.2],m=(a+b)/2;quad(P(x0,z0,a),P(x1,z1,a),P(x1,z1,b),P(x0,z0,b),'#a9adb0',[nx*Math.cos(m),Math.sin(m),nz*Math.cos(m)])}}
+ wing(35,-62,26,-82);wing(51,-52,66,-68);wing(68,-30,92,-40);wing(74,-10,102,-8);
+ for(const[x,z]of[[28,-63],[50,-47],[60,-43],[75,-4]])minaret(x,z,.8);
+ /* ujung mas'a: kubah merah & paviliun */
+ box(-39,0,36,9,10,13,CREAM);redDome(-39,10,36,3.6);box(43,0,34,13,10,17,CREAM);redDome(43,10,34,3.8);
+ for(const[x,w,z]of[[-39,9,42.5],[43,13,42.5]]){arches([x-w/2,z],[x+w/2,z],[0,1],.5,1.4,3.2,.7,DARK,STONE);arches([x-w/2,z],[x+w/2,z],[0,1],5.4,.9,2.6,.6,DARK,CREAM2)}
+ 
+}
+/* mas'a: lantai selalu ada */
+const X0=-34,X1=36,Z=36;
+function buildInside(){
+ box((X0+X1)/2,-.1,Z,71,.2,11,'#eef0ee');box((X0+X1)/2,0,Z-5.8,71,3,.6,CREAM);box((X0+X1)/2,0,Z+5.8,71,.7,.6,CREAM);
+ arches([X0,Z-5.5],[X1,Z-5.5],[0,1],.15,2.1,2.7,1.2,'#8a7f68',WHITE);
+ box(1,.1,Z,52,.8,.35,'#9aa6b8');
+ for(let x=X0+3;x<X1-2;x+=6)for(const z of[Z-5.1,Z+5.3]){cyl(x,0,z,.32,z>Z?1.2:3.6,'#f1ead8',8);box(x,z>Z?1.2:3.6,z,.9,.2,.9,GOLD)}
+ let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+ for(const[cx,k]of[[X0+2.6,1],[X1-2.6,.65]])for(let i=0;i<46;i++){const x=cx+(rnd()-.5)*3.6,z=Z+(rnd()-.5)*9;cyl(x,0,z,.4+rnd()*.8,(.4+rnd()*2.2)*k*(1-Math.abs(z-Z)/9),['#7d6a55','#93806a','#6c5b49'][i%3],5,.2,rnd()*3)}
+}
+function buildShell(){
+ const L=X1-X0,c=(X0+X1)/2;
+ box(-22,0,44,9,9,5,STONE);arches([-26.5,46.5],[-17.5,46.5],[0,1],5,1,2.6,.6,DARK,CREAM);
+ box(c,3.6,Z+6,L,.8,.8,CREAM2);box(c,3.6,Z-6,L,.8,.8,CREAM2);box(c,4.4,Z,L,3.6,12.6,CREAM);box(c,8,Z,L,.5,13.2,'#efe4c4');
+ for(const[z,n]of[[Z+6.3,1],[Z-6.3,-1]]){arches([X0,z],[X1,z],[0,n],4.8,1.2,2.6,.8,DARK,STONE)}
+ for(let x=X0;x<=X1;x+=3.5){box(x,0,Z+6.1,1.1,3.7,.9,STONE);}
+ for(let x=X0+1.75;x<X1;x+=3.5){for(const s of[-1,1])box(x+s*1.1,3,Z+6.15,.9,.6,.7,STONE);box(x,8.5,Z+6.4,.7,.7,.4,CREAM2)}
+ box(-12,8.5,Z,10,1.6,8,CREAM2);box(-12,10.1,Z,9,.3,7,ROOF);box(18,8.5,Z,10,1.6,8,CREAM2);box(18,10.1,Z,9,.3,7,ROOF);
+}
+const CK=2.3; /* jarak pusat ke sudut Ka'bah */
+function buildKaabah(){const s=CK*Math.SQRT2,r=PI/4;
+ box(0,0,0,s+.5,.35,s+.5,'#b9b4aa',r);box(0,.3,0,s,4.3,s,'#15120f',r);box(0,3.1,0,s+.06,.42,s+.06,GOLD,r);box(0,4.6,0,s-.3,.1,s-.3,'#c9c1ad',r);
+ /* pintu di sisi timur laut, dekat Hajar Aswad */
+ box(.97,.9,1.43,1,1.9,.12,'#d4ad4f',r);
+ cyl(0,.8,CK+.08,.3,.5,'#cfd3d8',10);cyl(0,.9,CK+.3,.14,.3,'#111111',8);
+ /* Hijr Ismail: setengah lingkaran di sisi barat laut */
+ const hx=CK/2,hz=-CK/2;for(let i=0;i<=16;i++){const a=PI/4+(i/16)*PI,x=hx+Math.sin(a+0)*2.2,z=hz+Math.cos(a)*2.2;cyl(x,0,z,.28,.8,'#f4f2ec',6)}
+ /* Maqam Ibrahim */
+ cyl(3.9,0,3,.55,1.1,GOLD,6);dome(3.9,1.1,3,.6,.7,'#e3c675',6);
+ box(0,.07,(CK+17)/2,.3,.03,17-CK,'#2eb872');
+}
+function figure(cloth,idh){const g=[];G=g;cyl(0,0,0,.34,.95,cloth,8,.27);cyl(0,.95,0,.29,.55,cloth,8,.24);if(idh)box(-.24,.98,0,.16,.5,.34,'#c08a64');dome(0,1.5,0,.23,.25,'#4a372a',8);cyl(0,1.5,0,.18,.12,'#c99572',8,.23);cyl(0,1.62,0,.23,.12,'#c99572',8);return g}
+function crowdRing(){const g=[];G=g;let s=11;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<420;i++){const a=rnd()*TAU,d=5.9+Math.pow(rnd(),1.3)*9.2,x=Math.sin(a)*d,z=Math.cos(a)*d,c=rnd()<.72?'#fbfbf8':'#34343c';cyl(x,0,z,.2,.62,c,5,.15);cyl(x,.62,z,.14,.24,'#a97c5c',5,.1)}return g}
+function saiPeople(){const g=[];G=g;let s=23;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<110;i++){const x=X0+7+rnd()*57,z=Z+(rnd()<.5?-1:1)*(1+rnd()*3.8),c=rnd()<.7?'#fbfbf8':'#34343c';cyl(x,0,z,.24,.75,c,5,.17);cyl(x,.75,z,.16,.28,'#a97c5c',5,.11)}return g}
+/* ================= RENDER ================= */
+let U,A,M={},VP;
+function buf(data){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return{b,n:data.length/9}}
+function init(){
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},P=gl.createProgram();
+ gl.attachShader(P,sh(35633,'attribute vec3 p,n,c;uniform mat4 vp;uniform vec3 o,s;uniform float r;varying vec3 N,C;varying float Y;void main(){vec3 q=p*s,m=n/s;float a=cos(r),b=sin(r);mat2 R=mat2(a,-b,b,a);q.xz=R*q.xz;m.xz=R*m.xz;N=m;C=c;Y=q.y+o.y;gl_Position=vp*vec4(q+o,1.);}'));
+ gl.attachShader(P,sh(35632,'precision mediump float;uniform float al,e;uniform vec4 tint;varying vec3 N,C;varying float Y;void main(){vec3 n=normalize(N);float sun=max(dot(n,normalize(vec3(-.35,.8,.55))),0.);float l=.56+.4*sun+.1*n.y;float ao=mix(.82,1.,clamp(Y/3.+n.y,0.,1.));vec3 col=mix(C,tint.rgb,tint.a);gl_FragColor=vec4(col*mix(l*ao,1.,e),al);}'));
+ gl.linkProgram(P);gl.useProgram(P);U={};for(const k of['vp','o','s','r','al','e','tint'])U[k]=gl.getUniformLocation(P,k);A=['p','n','c'].map(k=>gl.getAttribLocation(P,k));
+ const make=f=>{G=[];f();return buf(G)};
+ M.mosque=make(buildMosque);M.inside=make(buildInside);M.shell=make(buildShell);M.kaabah=make(buildKaabah);M.crowd=buf(crowdRing());M.sp=buf(saiPeople());
+ M.me=buf(figure('#ffffff',true));M.barber=buf(figure('#e8eef5',false));M.cube=make(()=>box(0,-.5,0,1,1,1,'#ffffff'));M.ball=make(()=>{dome(0,0,0,.5,.5,'#ffffff',10);dome(0,0,0,.5,-.5,'#ffffff',10)});
+}
+function draw(m,{o=[0,0,0],s=[1,1,1],r=0,al=1,e=0,tint}={}){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);A.forEach((l,i)=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,36,i*12)});gl.uniform3fv(U.o,o);gl.uniform3fv(U.s,s);gl.uniform1f(U.r,r);gl.uniform1f(U.al,al);gl.uniform1f(U.e,e);gl.uniform4fv(U.tint,tint?[...H(tint),1]:[0,0,0,0]);gl.drawArrays(gl.TRIANGLES,0,m.n)}
+function dash(x,z,x2,z2,y,c,w){const dx=x2-x,dz=z2-z,L=Math.hypot(dx,dz);draw(M.cube,{o:[(x+x2)/2,y,(z+z2)/2],s:[L,.07,w],r:-Math.atan2(dz,dx),tint:c,e:1})}
+/* jejak thawaf: berlawanan jarum jam, mulai di garis Hajar Aswad */
+const thPos=(n,f)=>{const a=f*TAU,r=6.2+(n-1+f)*.62;return[Math.sin(a)*r,Math.cos(a)*r]};
+function thTrail(n,f,act){const N=48;for(let i=0;i<N*f;i++){if(i%3===2)continue;const a=thPos(n,i/N),b=thPos(n,Math.min(f,(i+1)/N));dash(a[0],a[1],b[0],b[1],.14+n*.004,act?'#d83a44':'#c8962c',act?.34:.14)}if(act)for(let k=1;k<=3;k++){const t=k/4;if(t>f)break;const p=thPos(n,t),q=thPos(n,t-.012),h=Math.atan2(p[1]-q[1],p[0]-q[0]);for(const s of[-1,1])dash(p[0],p[1],p[0]-Math.cos(h+s*.6)*.9,p[1]-Math.sin(h+s*.6)*.9,.2,'#d83a44',.28)}}
+const SA=X0+6,SB=X1-6;
+const saPos=(n,f)=>{const from=n%2?SA:SB,to=n%2?SB:SA;return[from+(to-from)*f,Z+(n%2?2.5:-2.5)+(Math.ceil(n/2)-2.5)*.55*(n%2?1:-1)]};
+function saTrail(n,f,act){const a=saPos(n,0),z=a[1],dir=n%2?1:-1,len=(SB-SA)*f,c=act?'#d83a44':'#c8962c';for(let s=0;s<len;s+=1.5)dash(a[0]+dir*s,z,a[0]+dir*Math.min(len,s+.95),z,.16,c,act?.36:.14);if(act)for(let s=7;s<len;s+=11)for(const k of[-1,1])dash(a[0]+dir*s,z,a[0]+dir*(s-1),z+k*.7,.18,c,.26)}
+/* ================= STATE & KAMERA ================= */
+const VIEW={home:{x:20,y:0,z:-8,d:168,yaw:-.12,pit:.72},kaabah:{x:0,y:0,z:1,d:50,yaw:0,pit:1.02},maqam:{x:2.5,y:.5,z:2.5,d:23,yaw:.75,pit:.62},sai:{x:1,y:0,z:34,d:80,yaw:0,pit:.82},tahallul:{x:X1-9,y:.8,z:Z,d:27,yaw:-.7,pit:.6},all:{x:0,y:0,z:14,d:112,yaw:0,pit:1.1}};
+const cam={...VIEW.home},goal={...VIEW.home};
+let step=0,t0=0,follow=false,lift=0,info=null;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const first=rk=>S.findIndex(s=>s.rk===rk);
+function render(){const s=S[step];$('body').innerHTML=info?`<h2>${INFO[info][0]}</h2><p>${INFO[info][1]}</p><p><button id="back">Kembali ke materi</button></p>`:`<h2>${s.t}</h2>${s.h}`;$('body').scrollTop=0;if(info)$('back').onclick=()=>{info=null;render()}}
+function go(i){step=Math.max(0,Math.min(S.length-1,i));t0=performance.now();info=null;const s=S[step];Object.assign(goal,VIEW[s.v]);render();
+ $('prev').disabled=step===0;$('next').textContent=step===S.length-1?'Ulangi ↺':'Lanjut →';
+ [...$('tabs').children].forEach((b,k)=>k===s.rk?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+ const key=s.rk===1?'th':s.rk===2?'sa':null;$('subs').hidden=!key;$('subs').innerHTML='';
+ if(key)for(let n=1;n<=7;n++){const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-label','Ke-'+n);if(s[key]===n)b.setAttribute('aria-current','step');b.onclick=()=>go(S.findIndex(q=>q[key]===n));$('subs').append(b)}
+ $('follow').hidden=!(s.th||s.sa)}
+['Ihram','Thawaf',"Sa'i",'Tahallul','Tertib'].forEach((t,k)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>go(first(k));$('tabs').append(b)});
+$('next').onclick=()=>go(step===S.length-1?0:step+1);$('prev').onclick=()=>go(step-1);
+$('follow').onclick=()=>{follow=!follow;$('follow').setAttribute('aria-pressed',follow);if(!follow)Object.assign(goal,VIEW[S[step].v])};
+$('home').onclick=()=>{follow=false;$('follow').setAttribute('aria-pressed',false);Object.assign(goal,VIEW[S[step].v])};
+$('top').onclick=()=>{goal.pit=1.5;goal.yaw=0};
+$('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();p?.catch(()=>{})};
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown'].includes(e.key)){e.preventDefault();go(step+1)}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(step-1)}});
+/* mouse & sentuh: geser = putar, shift/klik kanan = pindah, scroll/cubit = zoom */
+const st=$('stage'),pts=new Map();let moved=0,pinch=0;
+const zoom=f=>goal.d=Math.max(12,Math.min(330,goal.d*f));
+st.oncontextmenu=e=>e.preventDefault();
+st.onpointerdown=e=>{if(e.target!==cv)return;pts.set(e.pointerId,[e.clientX,e.clientY]);cv.setPointerCapture(e.pointerId);moved=0;pinch=0};
+st.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+ if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(pinch/d);pinch=d;return}
+ if(e.shiftKey||e.buttons===2){const k=goal.d/700,c=Math.cos(goal.yaw),s=Math.sin(goal.yaw);goal.x-=(dx*c+dy*s)*k;goal.z-=(-dx*s+dy*c)*k;follow=false;$('follow').setAttribute('aria-pressed',false)}else{goal.yaw-=dx*.006;goal.pit=Math.max(.18,Math.min(1.5,goal.pit+dy*.005))}};
+st.onpointerup=st.onpointercancel=e=>{if(pts.has(e.pointerId)&&moved<6&&S[step].rk<1&&e.type==='pointerup'){const r=cv.getBoundingClientRect(),m=[e.clientX-r.left,e.clientY-r.top],inBox=(a,b)=>{const q=[];for(const x of[a[0],b[0]])for(const y of[a[1],b[1]])for(const z of[a[2],b[2]])q.push(proj([x,y,z]));return[0,1].every(i=>m[i]>Math.min(...q.map(p=>p[i]))&&m[i]<Math.max(...q.map(p=>p[i])))};if(inBox([X0,0,30],[X1,8,42]))go(first(2));else if(inBox([-14,0,-12],[14,2,12]))go(first(1))}pts.delete(e.pointerId)};
+st.addEventListener('wheel',e=>{e.preventDefault();zoom(1+Math.sign(e.deltaY)*.1)},{passive:false});
+function viewProj(asp){const d=cam.d*Math.max(1,1.45/asp),cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pit),sp=Math.sin(cam.pit),f=1/Math.tan(.34),eye=[cam.x+d*sy*cp,cam.y+d*sp,cam.z+d*cy*cp],X=[cy,0,-sy],Y=[-sy*sp,cp,-cy*sp],W=[sy*cp,sp,cy*cp],dt=a=>a[0]*eye[0]+a[1]*eye[1]+a[2]*eye[2];
+ const V=[X[0],Y[0],W[0],0,X[1],Y[1],W[1],0,X[2],Y[2],W[2],0,-dt(X),-dt(Y),-dt(W),1],n=Math.max(1,d*.08),F=900,P=[f/asp,0,0,0,0,f,0,0,0,0,(F+n)/(n-F),-1,0,0,2*F*n/(n-F),0],o=[];for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=P[k*4+r]*V[c*4+k];o[c*4+r]=s}return o}
+function proj(p){const m=VP,v=i=>m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]+m[12+i],w=v(3);return[(v(0)/w+1)/2*cv.clientWidth,(1-v(1)/w)/2*cv.clientHeight,w]}
+/* label yang bisa diklik */
+const TAGS=[['kb',"Ka'bah · Thawaf",[0,6,0],s=>s.rk<1||s.rk===4,()=>go(first(1))],['ms',"Mas'a · Sa'i",[2,12,36],s=>s.rk<1||s.rk===4,()=>go(first(2))],
+ ['ha','Hajar Aswad',[-1.2,.3,CK+2.4],s=>s.rk===1],['mz','Multazam',[1.6,2.6,2.6],s=>s.v==='maqam'||s.v==='kaabah'&&!s.th],['mq','Maqam Ibrahim',[6.2,.8,4],s=>s.rk===1],['hj','Hijr Ismail',[3.6,1,-3.8],s=>s.rk===1],['ry','Rukun Yamani',[-4.4,1.4,0],s=>s.rk===1],
+ ['sf','SHAFA',[X0+3,4,Z],s=>s.rk===2||s.rk===3],['mw','MARWAH',[X1-3,3.4,Z],s=>s.rk===2||s.rk===3],['hi','Lampu hijau',[-9,4.8,Z-5],s=>s.rk===2]];
+const els=TAGS.map(([id,text,p,show,fn])=>{const b=document.createElement('button');b.className='tag';b.textContent=text;b.onclick=fn||(INFO[id]?()=>{info=id;render()}:null);$('tags').append(b);return b});
+function frame(now){
+ const dpr=Math.min(devicePixelRatio||1,2),w=cv.clientWidth*dpr|0,h=cv.clientHeight*dpr|0;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+ const s=S[step],el=(now-t0)/1000,f=reduce?1:Math.min(1,el/(s.th?6:5));
+ let me=null,head=0;
+ if(s.th){const p=thPos(s.th,f),q=thPos(s.th,f-.01);me=[p[0],0,p[1]];head=Math.atan2(p[0]-q[0],p[1]-q[1])}
+ else if(s.sa){const p=saPos(s.sa,f);me=[p[0],0,p[1]];head=s.sa%2?PI/2:-PI/2}
+ else if(s.v==='kaabah'){me=[0,0,7];head=PI/2}else if(s.v==='maqam'){me=[5.8,0,4.5];head=-2.25}else if(s.rk===2){me=[SA,0,Z+1];head=PI/2}else if(s.v==='tahallul'){me=[SB-4,0,Z+1.5];head=0}
+ if(follow&&me&&(s.th||s.sa))Object.assign(goal,{x:me[0],y:1,z:me[2],d:s.th?24:26});
+ const k=reduce?1:.065;for(const p in cam)cam[p]+=(goal[p]-cam[p])*k;
+ const open=s.rk>=2;lift+=((open?1:0)-lift)*(reduce?1:.045);
+ gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+ VP=viewProj(w/h);gl.uniformMatrix4fv(U.vp,false,VP);
+ draw(M.mosque);draw(M.inside);draw(M.kaabah);const ghost=s.rk===1;if(!ghost)draw(M.crowd,{r:reduce?0:now/26000});draw(M.sp);
+ if(s.th){for(let i=1;i<s.th;i++)thTrail(i,1,false);thTrail(s.th,f,true)}
+ if(s.sa){for(let i=1;i<s.sa;i++)saTrail(i,1,false);saTrail(s.sa,f,true)}
+ if(s.v==='maqam')for(let i=1;i<=7;i++)thTrail(i,1,false);
+ if(s.rk===4){for(let i=1;i<=7;i++)saTrail(i,1,false);gl.disable(gl.DEPTH_TEST);thTrail(2,1,true);const path=[[0,8],[-14,20],[SA,36],[SB,36]];for(let i=0;i<path.length-1;i++)dash(...path[i],...path[i+1],1,'#d83a44',.8);gl.enable(gl.DEPTH_TEST)}
+ if(s.rk===2)for(const x of[-17,-1])dash(x,Z-5.2,x,Z+5.2,.13,'#25c777',.4);
+ for(const x of[-17,-1])for(const z of[Z-5.35,Z+5.45]){draw(M.cube,{o:[x,z>Z?.8:1.9,z],s:[.7,z>Z?1.6:3.8,.5],tint:'#25c777',e:1})}
+ if(me){const big=s.th||s.sa?1.7:1.35,bob=s.th||s.sa?Math.abs(Math.sin(now/130))*.12*(f<1):0;draw(M.me,{o:[me[0],bob,me[2]],s:[big,big,big],r:-head});
+  const green=s.sa&&me[0]>-17&&me[0]<-1;draw(M.ball,{o:[me[0],big*2+.8+(reduce?0:Math.sin(now/280)*.2),me[2]],s:[.7,.7,.7],tint:green?'#1fbf6b':'#d83a44',e:.7})}
+ if(s.v==='tahallul')draw(M.barber,{o:[SB-2.7,0,Z+1.5],s:[1.35,1.35,1.35],r:PI/2});
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);if(ghost){gl.depthMask(false);draw(M.crowd,{r:reduce?0:now/26000,al:.28});gl.depthMask(true)}const al=1-lift;if(al>.03)draw(M.shell,{o:[0,lift*16,0],al});
+ TAGS.forEach(([id,,p,show],i)=>{const q=proj(p),e=els[i];e.hidden=!show(s)||q[2]<0;e.style.left=q[0]+'px';e.style.top=q[1]+'px'});
+ requestAnimationFrame(frame)}
+go(0);
+if(gl){init();requestAnimationFrame(frame)}else st.insertAdjacentHTML('beforeend','<p style="position:absolute;top:45%;width:100%;text-align:center;color:#111">Browser ini tidak bisa menampilkan 3D. Coba Chrome atau Edge.</p>');
+</script>
